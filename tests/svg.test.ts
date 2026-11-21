@@ -79,12 +79,12 @@ describe('svg', () => {
     expect(path!.namespaceURI).toBe('http://www.w3.org/2000/svg')
   })
 
-  it('find and findAll wrap SVG elements with the full API', () => {
+  it('find and find(all) wrap SVG elements with the full API', () => {
     const icon = svg('svg', {
       children: [svg('rect', { props: { className: 'shape' } }), svg('circle', { props: { className: 'shape' } })],
     })
     const rect = icon.find('rect')
-    const shapes = icon.findAll('.shape')
+    const shapes = icon.find('.shape', { all: true })
 
     expect(rect?.node).toBeInstanceOf(globalThis.SVGElement)
     rect?.set({ fill: 'red' }).text('x')
@@ -94,6 +94,19 @@ describe('svg', () => {
     expect(rect?.data('kind')).toBe('shape')
     expect(shapes.length).toBe(2)
     expect(shapes.every((shape) => shape.node instanceof globalThis.SVGElement)).toBe(true)
+  })
+
+  it('attr and toggle work on SVG elements', () => {
+    const rect = svg('rect')
+
+    expect(rect.attr('aria-hidden', 'true')).toBe(rect)
+    expect(rect.node.getAttribute('aria-hidden')).toBe('true')
+    rect.attr('aria-hidden', null)
+    expect(rect.node.hasAttribute('aria-hidden')).toBe(false)
+    rect.toggle('data-active')
+    expect(rect.node.hasAttribute('data-active')).toBe(true)
+    rect.toggle('data-active', false)
+    expect(rect.node.hasAttribute('data-active')).toBe(false)
   })
 
   it('wires and disposes events', () => {

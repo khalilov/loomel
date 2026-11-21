@@ -40,7 +40,7 @@ watch(document.body)
 ```
 
 HTML props are typed by tag. Children accept native elements, `App` instances,
-strings, numbers, nested arrays, `null`, and `false`.
+strings, numbers, nested arrays, `null`, `undefined`, and `false`.
 
 ## Update and chain
 
@@ -56,7 +56,9 @@ counter.find('.value')?.style({ color: 'tomato' }).text(value)
 
 - `set()` updates HTML properties or SVG attributes.
 - `style()` merges styles. Numbers become `px`, except zero and unitless properties.
-- `text()` replaces text content.
+- `text()` replaces text content; `null` or no argument clears it.
+- `attr()` writes one attribute; `null` removes it.
+- `toggle()` flips a boolean attribute, or sets it with `force`.
 - `data()` reads and updates `dataset`; `null` deletes a key.
 
 ```ts
@@ -69,15 +71,16 @@ counter.data('counterId', 43) // chainable setter
 
 ```ts
 const valueNode = counter.find('.value')
-const buttons = counter.findAll('button')
+const buttons = counter.find('button', { all: true })
 
 valueNode?.text('Ready')
 buttons.forEach((button) => button.data('ready', true))
 ```
 
-`find()` returns `null` when nothing matches, so use optional chaining. Both
-methods wrap matching HTML and SVG elements as `App` instances. No match, no
-drama, no `Cannot read properties of null`.
+`find()` returns `null` when nothing matches, so use optional chaining. Pass
+`{ all: true }` to get an array, empty when nothing matches. Both modes wrap
+matching HTML and SVG elements as `App` instances. `findAll()` still works as a
+deprecated alias.
 
 ## SVG
 
@@ -104,6 +107,7 @@ const off = counter.on('click', handleClick, { passive: true })
 
 counter.connected // true while attached to the document
 off() // remove this listener
+counter.content() // replace children only; keep listeners
 counter.clear() // remove listeners and children; keep the element
 counter.dispose() // remove listeners and the element
 ```

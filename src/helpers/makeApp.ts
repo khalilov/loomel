@@ -1,10 +1,11 @@
-import { type App, type DataValue, type SetProps } from '../types'
+import { type App, type Child, type DataValue, type FindOptions, type SetProps } from '../types'
 import { registerLifecycle } from '../lifecycle'
 import { apply } from './apply'
 import { applySvg } from './applySvg'
 import { applyStyle } from './applyStyle'
 import { flatten } from './flatten'
 import { resolveChild } from './resolveChild'
+import { warn } from './warn.ts'
 
 export const makeApp = <T extends HTMLElement | SVGElement>(
   node: T,
@@ -15,7 +16,7 @@ export const makeApp = <T extends HTMLElement | SVGElement>(
     subscriptions.forEach((off) => off())
     subscriptions.length = 0
   }
-  const unregisterLifecycle = registerLifecycle(node, cleanup)
+  const unregister = registerLifecycle(node, cleanup)
   const data = ((keyOrValues?: string | Record<string, DataValue>, value?: DataValue) => {
     if (keyOrValues === undefined) {
       return node.dataset
@@ -40,6 +41,36 @@ export const makeApp = <T extends HTMLElement | SVGElement>(
     return app
   }) as App<T>['data']
 
+  const findAllApps = (sel: string): Array<App<HTMLElement> | App<SVGElement>> => {
+    const found: Array<App<HTMLElement> | App<SVGElement>> = []
+
+    for (const element of node.querySelectorAll(sel)) {
+      if (element instanceof HTMLElement) {
+        found.push(makeApp(element, (props) => apply(element, props)))
+      } else if (element instanceof SVGElement) {
+        found.push(makeApp(element, (props) => applySvg(element, props)))
+      }
+    }
+
+    return found
+  }
+
+  const find = ((sel: string, options?: FindOptions) => {
+    if (options?.all) {
+      return findAllApps(sel)
+    }
+
+    const element = node.querySelector(sel)
+
+    if (element instanceof HTMLElement) {
+      return makeApp(element, (props) => apply(element, props))
+    } else if (element instanceof SVGElement) {
+      return makeApp(element, (props) => applySvg(element, props))
+    }
+
+    return null
+  }) as App<T>['find']
+
   const app: App<T> = {
     node,
     get connected() {
@@ -54,7 +85,22 @@ export const makeApp = <T extends HTMLElement | SVGElement>(
       return app
     },
     text(value) {
-      node.textContent = String(value)
+      const content = value === undefined || value === null ? '' : String(value)
+
+      node.textContent = content
+      return app
+    },
+    attr(name, value) {
+      if (value === null) {
+        node.removeAttribute(name)
+      } else {
+        node.setAttribute(name, String(value))
+      }
+
+      return app
+    },
+    toggle(name, force) {
+      node.toggleAttribute(name, force)
       return app
     },
     data,
@@ -66,9 +112,15 @@ export const makeApp = <T extends HTMLElement | SVGElement>(
       node.prepend(...flatten(children).map(resolveChild))
       return app
     },
-    replace(...children) {
+    content(child) {
+      const children: Child[] = child === undefined ? [] : [child]
+
       node.replaceChildren(...flatten(children).map(resolveChild))
       return app
+    },
+    replace(...children) {
+      warn('replace() is deprecated; use content() instead')
+      return app.content(children)
     },
     clear() {
       cleanup()
@@ -83,40 +135,21 @@ export const makeApp = <T extends HTMLElement | SVGElement>(
       return off
     },
     query(sel) {
-      console.warn('query() is potentially deprecated; use find() instead')
+      warn('query() is potentially deprecated; use find() instead')
       return node.querySelector(sel)
     },
     queryAll(sel) {
-      console.warn('queryAll() is potentially deprecated; use findAll() instead')
+      warn('queryAll() is potentially deprecated; use find(sel, { all: true }) instead')
       return node.querySelectorAll(sel)
     },
-    find(sel): App<HTMLElement> | App<SVGElement> | null {
-      const element = node.querySelector(sel)
-
-      if (element instanceof HTMLElement) {
-        return makeApp(element, (props) => apply(element, props))
-      } else if (element instanceof SVGElement) {
-        return makeApp(element, (props) => applySvg(element, props))
-      }
-
-      return null
-    },
-    findAll(sel): Array<App<HTMLElement> | App<SVGElement>> {
-      const found: Array<App<HTMLElement> | App<SVGElement>> = []
-
-      for (const element of node.querySelectorAll(sel)) {
-        if (element instanceof HTMLElement) {
-          found.push(makeApp(element, (props) => apply(element, props)))
-        } else if (element instanceof SVGElement) {
-          found.push(makeApp(element, (props) => applySvg(element, props)))
-        }
-      }
-
-      return found
+    find,
+    findAll(sel) {
+      warn('findAll() is deprecated; use find(sel, { all: true }) instead')
+      return findAllApps(sel)
     },
     dispose() {
       cleanup()
-      unregisterLifecycle()
+      unregister()
       node.remove()
     },
   }

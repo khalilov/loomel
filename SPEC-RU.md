@@ -23,13 +23,17 @@ interface App<T extends Element = Element> {
   readonly connected: boolean
   set(props: SetProps<T>): App<T>
   style(props: StyleProps): App<T>
-  text(value: string | number): App<T>
+  text(value?: string | number | null): App<T>
+  attr(name: string, value: string | number | null): App<T>
+  toggle(name: string, force?: boolean): App<T>
   data(): DOMStringMap
   data(key: string): string | undefined
   data(key: string, value: DataValue): App<T>
   data(values: Record<string, DataValue>): App<T>
   append(...children: Child[]): App<T>
   prepend(...children: Child[]): App<T>
+  content(child?: Child | Child[]): App<T>
+  /** @deprecated Используйте `content()`. */
   replace(...children: Child[]): App<T>
   clear(): App<T>
   on<K extends keyof GlobalEventHandlersEventMap>(
@@ -40,11 +44,22 @@ interface App<T extends Element = Element> {
   query(sel: string): Element | null
   queryAll(sel: string): NodeListOf<Element>
   find(sel: string): App<HTMLElement> | App<SVGElement> | null
+  find(sel: string, options: { all: true }): Array<App<HTMLElement> | App<SVGElement>>
+  find(sel: string, options: { all?: false }): App<HTMLElement> | App<SVGElement> | null
+  find(
+    sel: string,
+    options?: FindOptions,
+  ): App<HTMLElement> | App<SVGElement> | null | Array<App<HTMLElement> | App<SVGElement>>
+  /** @deprecated Используйте `find(sel, { all: true })`. */
   findAll(sel: string): Array<App<HTMLElement> | App<SVGElement>>
   dispose(): void
 }
 
-type Child = Element | App<Element> | string | number | null | false | Child[]
+interface FindOptions {
+  all?: boolean
+}
+
+type Child = Element | App<Element> | string | number | null | undefined | false | Child[]
 type DataValue = string | number | boolean | null
 type SetProps<T extends Element> = T extends HTMLElement ? Partial<T> : SvgAttributes
 
@@ -136,14 +151,38 @@ title.set({ textContent: 'Обновлено' })
 panel.style({ width: 320, opacity: 0.8, '--gap': '1rem' })
 ```
 
-### `text(value)`
+### `text(value?)`
 
-Заменяет `textContent` на `String(value)` и возвращает тот же `App`. Нативное
-поведение `textContent` удаляет детей, но подписки самого `App` сохраняются.
+Заменяет `textContent` на `String(value)` и возвращает тот же `App`. Nullish
+значение (`undefined`, `null` или отсутствие аргумента) очищает текст, а не
+пишет `"undefined"`/`"null"`. Нативное поведение `textContent` удаляет детей,
+но подписки самого `App` сохраняются.
 
 ```ts
 label.text('Готово')
 counter.text(42)
+label.text(null) // очищает текст
+```
+
+### `attr(name, value)`
+
+Записывает один HTML- или SVG-атрибут через `setAttribute` и возвращает тот же
+`App`. `null` удаляет атрибут. Нужен для атрибутов, которые `set()` не покрывает
+как HTML-свойства: `role`, `aria-*`, `data-*`.
+
+```ts
+panel.attr('role', 'status').attr('aria-live', 'polite')
+panel.attr('aria-hidden', null) // удаляет атрибут
+```
+
+### `toggle(name, force?)`
+
+Переключает boolean-атрибут через `toggleAttribute` и возвращает тот же `App`.
+`force: true` добавляет атрибут, `force: false` удаляет, без `force` — инвертирует.
+
+```ts
+input.toggle('disabled')
+input.toggle('hidden', true)
 ```
 
 ### `data()`
@@ -197,9 +236,23 @@ list.append(html('li').text('A'), 'хвост', 0)
 list.prepend(html('li').text('Первый'))
 ```
 
+### `content(child?)`
+
+Заменяет всех детей через `replaceChildren` и возвращает тот же `App`. Принимает
+один `Child` или массив. Отсутствующий или `undefined` аргумент очищает детей.
+Подписки этого `App` не трогаются; для их снятия есть `clear()`.
+
+```ts
+list.content(items.map((item) => html('li').text(item)))
+panel.content(html('p').text('Пусто'))
+panel.content() // только дети; подписки остаются
+```
+
 ### `replace(...children)`
 
-Заменяет всех детей через `replaceChildren` и возвращает тот же `App`.
+Устаревший алиас для `content(children)`. Заменяет всех детей через
+`replaceChildren` и возвращает тот же `App`. Один раз за процесс пишет
+`console.warn`; `@deprecated` дополнительно зачёркивает метод в редакторе.
 
 ```ts
 list.replace(...items.map((item) => html('li').text(item)))
@@ -224,20 +277,27 @@ const off = button.on('click', handleClick, { once: true })
 off()
 ```
 
-### `find(selector)`
+### `find(selector, options?)`
 
-Оборачивает первый подходящий HTML- или SVG-потомок. Если совпадений нет,
-возвращает `null`. Найденный `App` применяет HTML-свойства или SVG-атрибуты в
-зависимости от типа элемента.
+Оборачивает первый подходящий HTML- или SVG-потомок и возвращает `null`, если
+совпадений нет. Найденный `App` применяет HTML-свойства или SVG-атрибуты в
+зависимости от типа элемента. С `{ all: true }` оборачивает все совпадения и
+возвращает массив, пустой при их отсутствии. `{ all: false }` и `{}` сохраняют
+режим одного результата.
 
 ```ts
 panel.find('.status')?.style({ opacity: 1 }).text('Готово')
+panel.find('[data-ready]', { all: true }).forEach((item) => item.data('seen', true))
 ```
+
+Если `all` — runtime-`boolean`, а не литерал, результат будет union
+`App | App[] | null`; сузьте его перед использованием.
 
 ### `findAll(selector)`
 
-Оборачивает все подходящие HTML- и SVG-потомки. Если совпадений нет, возвращает
-пустой массив.
+Устаревший алиас для `find(selector, { all: true })`. Оборачивает все подходящие
+HTML- и SVG-потомки; если совпадений нет, возвращает пустой массив. Один раз за
+процесс пишет `console.warn`.
 
 ```ts
 panel.findAll('[data-ready]').forEach((item) => item.data('seen', true))
@@ -271,7 +331,8 @@ stop()
 ## Дети
 
 Значения `Child` рекурсивно разворачиваются. `App` превращается в `app.node`,
-строки и числа — в текст, `null` и `false` пропускаются. Числовой ноль сохраняется.
+строки и числа — в текст, `null`, `undefined` и `false` пропускаются. Числовой
+ноль сохраняется.
 
 ```ts
 const list = html('ul').append([
@@ -284,7 +345,7 @@ const list = html('ul').append([
 
 - Отслеживаются только listeners, добавленные через `config.on` и `app.on()`.
 - `clear()` и `dispose()` не вызывают рекурсивный dispose дочерних `App`.
-- Обёртка из `find()` или `findAll()` владеет только подписками, добавленными через неё.
+- Обёртка из `find()` владеет только подписками, добавленными через неё.
 - Повторное добавление удалённого элемента не восстанавливает listeners.
 
 ## Вне области ответственности

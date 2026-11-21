@@ -1,7 +1,10 @@
 import { type Child } from '../types'
 
-export const isMountable = (child: Child): child is Exclude<Child, null | false | Child[]> => {
+export const isMountable = (child: Child): child is Exclude<Child, null | undefined | false | Child[]> => {
   if (child === null) {
+    return false
+  }
+  if (child === undefined) {
     return false
   }
   if (child === false) {

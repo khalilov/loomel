@@ -23,13 +23,17 @@ interface App<T extends Element = Element> {
   readonly connected: boolean
   set(props: SetProps<T>): App<T>
   style(props: StyleProps): App<T>
-  text(value: string | number): App<T>
+  text(value?: string | number | null): App<T>
+  attr(name: string, value: string | number | null): App<T>
+  toggle(name: string, force?: boolean): App<T>
   data(): DOMStringMap
   data(key: string): string | undefined
   data(key: string, value: DataValue): App<T>
   data(values: Record<string, DataValue>): App<T>
   append(...children: Child[]): App<T>
   prepend(...children: Child[]): App<T>
+  content(child?: Child | Child[]): App<T>
+  /** @deprecated Use `content()` instead. */
   replace(...children: Child[]): App<T>
   clear(): App<T>
   on<K extends keyof GlobalEventHandlersEventMap>(
@@ -40,11 +44,22 @@ interface App<T extends Element = Element> {
   query(sel: string): Element | null
   queryAll(sel: string): NodeListOf<Element>
   find(sel: string): App<HTMLElement> | App<SVGElement> | null
+  find(sel: string, options: { all: true }): Array<App<HTMLElement> | App<SVGElement>>
+  find(sel: string, options: { all?: false }): App<HTMLElement> | App<SVGElement> | null
+  find(
+    sel: string,
+    options?: FindOptions,
+  ): App<HTMLElement> | App<SVGElement> | null | Array<App<HTMLElement> | App<SVGElement>>
+  /** @deprecated Use `find(sel, { all: true })` instead. */
   findAll(sel: string): Array<App<HTMLElement> | App<SVGElement>>
   dispose(): void
 }
 
-type Child = Element | { readonly node: Node } | string | number | null | false | Child[]
+interface FindOptions {
+  all?: boolean
+}
+
+type Child = Element | { readonly node: Node } | string | number | null | undefined | false | Child[]
 type DataValue = string | number | boolean | null
 type SetProps<T extends Element> = T extends HTMLElement ? Partial<T> : SvgAttributes
 
@@ -137,15 +152,39 @@ accept strings.
 panel.style({ width: 320, opacity: 0.8, '--gap': '1rem' })
 ```
 
-### `text(value)`
+### `text(value?)`
 
-Replaces `textContent` with `String(value)` and returns the same `App`. Existing
-children are removed by native `textContent` behavior; subscriptions on the
-`App` itself remain registered.
+Replaces `textContent` with `String(value)` and returns the same `App`. Nullish
+`value` (`undefined` or `null`, including no argument) clears the text instead of
+writing `"undefined"` or `"null"`. Existing children are removed by native
+`textContent` behavior; subscriptions on the `App` itself remain registered.
 
 ```ts
 label.text('Ready')
 counter.text(42)
+label.text(null) // clears text
+```
+
+### `attr(name, value)`
+
+Writes one HTML or SVG attribute through `setAttribute` and returns the same
+`App`. `null` removes the attribute. Use this for attributes that `set()` does not
+cover as HTML properties, such as `role`, `aria-*`, and `data-*`.
+
+```ts
+panel.attr('role', 'status').attr('aria-live', 'polite')
+panel.attr('aria-hidden', null) // removes the attribute
+```
+
+### `toggle(name, force?)`
+
+Toggles a boolean attribute through `toggleAttribute` and returns the same `App`.
+`force: true` adds the attribute, `force: false` removes it, and an omitted
+`force` flips it.
+
+```ts
+input.toggle('disabled')
+input.toggle('hidden', true)
 ```
 
 ### `data()`
@@ -199,9 +238,23 @@ Prepends resolved children and returns the same `App`.
 list.prepend(html('li').text('First'))
 ```
 
-### `replace(...children)`
+### `content(child?)`
 
 Replaces all children through `replaceChildren` and returns the same `App`.
+Accepts one `Child` or an array. Omitted or `undefined` `child` clears children.
+Subscriptions registered on this `App` are untouched; use `clear()` to drop them.
+
+```ts
+list.content(items.map((item) => html('li').text(item)))
+panel.content(html('p').text('Empty'))
+panel.content() // children only; subscriptions stay
+```
+
+### `replace(...children)`
+
+Deprecated alias for `content(children)`. Replaces all children through
+`replaceChildren` and returns the same `App`. Emits a `console.warn` once per
+process; `@deprecated` also strikes it through in editors.
 
 ```ts
 list.replace(...items.map((item) => html('li').text(item)))
@@ -227,20 +280,27 @@ const off = button.on('click', handleClick, { once: true })
 off()
 ```
 
-### `find(selector)`
+### `find(selector, options?)`
 
-Wraps the first matching HTML or SVG descendant. Returns `null` when no element
-matches. The returned `App` uses HTML property or SVG attribute behavior based
-on the matched element.
+Wraps the first matching HTML or SVG descendant and returns `null` when nothing
+matches. The returned `App` uses HTML property or SVG attribute behavior based on
+the matched element. With `{ all: true }` it wraps every match and returns an
+array, empty when nothing matches. `{ all: false }` and `{}` keep the
+single-result behavior.
 
 ```ts
 panel.find('.status')?.style({ opacity: 1 }).text('Ready')
+panel.find('[data-ready]', { all: true }).forEach((item) => item.data('seen', true))
 ```
+
+When `all` is a runtime `boolean` instead of a literal, the result is the union
+`App | App[] | null`; narrow it before use.
 
 ### `findAll(selector)`
 
-Wraps every matching HTML and SVG descendant. Returns an empty array when there
-are no matches.
+Deprecated alias for `find(selector, { all: true })`. Wraps every matching HTML
+and SVG descendant and returns an empty array when there are no matches. Emits a
+`console.warn` once per process.
 
 ```ts
 panel.findAll('[data-ready]').forEach((item) => item.data('seen', true))
@@ -274,8 +334,8 @@ stop()
 ## Children
 
 `Child` values are recursively flattened. Any `App` (matched structurally by its
-`node`) resolves to `node`, strings and numbers become text, and `null`/`false`
-are skipped. Numeric zero is kept.
+`node`) resolves to `node`, strings and numbers become text, and
+`null`/`undefined`/`false` are skipped. Numeric zero is kept.
 
 ```ts
 const list = html('ul').append([
@@ -288,8 +348,8 @@ const list = html('ul').append([
 
 - Only listeners registered through `config.on` or `app.on()` are tracked.
 - `clear()` and `dispose()` do not recursively dispose child `App` wrappers.
-- A wrapper returned by `find()` or `findAll()` owns only subscriptions added
-  through that wrapper.
+- A wrapper returned by `find()` owns only subscriptions added through that
+  wrapper.
 - Reattaching a disposed element does not recreate listeners.
 
 ## Out of scope

@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeEach, vi } from 'vitest'
+import { describe, expect, it, beforeEach } from 'vitest'
 import { JSDOM } from 'jsdom'
 
 import { html } from '../src/html'
@@ -40,15 +40,6 @@ describe('html', () => {
     expect(outer.node.children[0].textContent).toBe('hi')
   })
 
-  it('replace redraws children and drops falsy skips', () => {
-    const wrap = html('div')
-    wrap.append(html('b', { props: { textContent: 'a' } }), null, false)
-    expect(wrap.node.children.length).toBe(1)
-    wrap.replace(html('i', { props: { textContent: 'b' } }))
-    expect(wrap.node.children.length).toBe(1)
-    expect(wrap.node.textContent).toBe('b')
-  })
-
   it('prepend adds children to the beginning', () => {
     const el = html('div')
     el.append(html('span', { props: { textContent: 'b' } }))
@@ -70,6 +61,42 @@ describe('html', () => {
     expect(el.text(42)).toBe(el)
     expect(el.node.textContent).toBe('42')
     expect(el.node.children.length).toBe(0)
+  })
+
+  it('text clears on nullish values', () => {
+    const el = html('div').text('x')
+
+    expect(el.text(null)).toBe(el)
+    expect(el.node.textContent).toBe('')
+    el.text('y')
+    expect(el.text()).toBe(el)
+    expect(el.node.textContent).toBe('')
+  })
+
+  it('attr sets and removes attributes', () => {
+    const el = html('div')
+
+    expect(el.attr('role', 'status')).toBe(el)
+    expect(el.node.getAttribute('role')).toBe('status')
+    el.attr('data-count', 3)
+    expect(el.node.getAttribute('data-count')).toBe('3')
+    el.attr('role', null)
+    expect(el.node.hasAttribute('role')).toBe(false)
+  })
+
+  it('toggle flips boolean attributes and respects force', () => {
+    const el = html('button')
+
+    expect(el.toggle('disabled')).toBe(el)
+    expect(el.node.hasAttribute('disabled')).toBe(true)
+    el.toggle('disabled')
+    expect(el.node.hasAttribute('disabled')).toBe(false)
+    el.toggle('disabled', true)
+    expect(el.node.hasAttribute('disabled')).toBe(true)
+    el.toggle('disabled', true)
+    expect(el.node.hasAttribute('disabled')).toBe(true)
+    el.toggle('disabled', false)
+    expect(el.node.hasAttribute('disabled')).toBe(false)
   })
 
   it('data reads, writes, deletes and chains dataset values', () => {
@@ -168,48 +195,12 @@ describe('html', () => {
     expect(count).toBe(1)
   })
 
-  it('query returns a single element', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const el = html('div')
-    el.append(
-      html('span', { props: { className: 'target' } }),
-      html('span', { props: { className: 'other' } }),
-    )
-    const found = el.query('.target')
-    expect(found).toBeInstanceOf(globalThis.HTMLElement)
-    expect(found!.className).toBe('target')
-    expect(warn).toHaveBeenCalledWith('query() is potentially deprecated; use find() instead')
-    warn.mockRestore()
-  })
-
-  it('queryAll returns all matching elements', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const el = html('div')
-    el.append(
-      html('span', { props: { className: 'item' } }),
-      html('span', { props: { className: 'item' } }),
-      html('span', { props: { className: 'other' } }),
-    )
-    const found = el.queryAll('.item')
-    expect(found.length).toBe(2)
-    expect(warn).toHaveBeenCalledWith('queryAll() is potentially deprecated; use findAll() instead')
-    warn.mockRestore()
-  })
-
-  it('query returns null when no match', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const el = html('div')
-    el.append(html('span', { props: { className: 'a' } }))
-    expect(el.query('.missing')).toBeNull()
-    warn.mockRestore()
-  })
-
   it('find returns an App with the full API', () => {
     const el = html('div')
     el.append(html('span', { props: { className: 'a' } }))
     const found = el.find('.a')
     expect(found).not.toBeNull()
-    found!.replace(html('span', { props: { className: 'b', textContent: 'x' } }))
+    found!.content(html('span', { props: { className: 'b', textContent: 'x' } }))
     expect(found!.node.textContent).toBe('x')
     expect(found!.node.children[0].className).toBe('b')
   })
@@ -219,17 +210,23 @@ describe('html', () => {
     expect(el.find('.missing')).toBeNull()
   })
 
-  it('findAll returns Apps for all matching HTML elements', () => {
+  it('find returns one App by default and an array with all: true', () => {
     const el = html('div')
     el.append(
       html('span', { props: { className: 'item' } }),
       html('span', { props: { className: 'item' } }),
     )
-    const found = el.findAll('.item')
+
+    expect(el.find('.item')?.node.className).toBe('item')
+    const first = el.find('.item', { all: false })
+    expect(Array.isArray(first)).toBe(false)
+    expect(first?.node).toBe(el.node.children[0])
+
+    const found = el.find('.item', { all: true })
     found.forEach((item) => item.style({ opacity: 0.5 }))
     expect(found.length).toBe(2)
     expect(found.every((item) => item.node.style.opacity === '0.5')).toBe(true)
-    expect(el.findAll('.missing')).toEqual([])
+    expect(el.find('.missing', { all: true })).toEqual([])
   })
 
   it('flattens nested Child arrays recursively', () => {
@@ -247,5 +244,28 @@ describe('html', () => {
     el.append([html('li', { props: { textContent: 'a' } }), null, [false, html('li', { props: { textContent: 'b' } })]])
     expect(el.node.children.length).toBe(2)
     expect(el.node.textContent).toBe('ab')
+  })
+
+  it('drops undefined children', () => {
+    const el = html('ul')
+    el.append(undefined, html('li', { props: { textContent: 'a' } }))
+    expect(el.node.children.length).toBe(1)
+    expect(el.node.textContent).toBe('a')
+  })
+
+  it('content replaces children without touching subscriptions', () => {
+    let count = 0
+    const el = html('div')
+    el.on('click', () => (count += 1))
+    el.append(html('span', { props: { textContent: 'old' } }))
+
+    expect(el.content([html('b', { props: { textContent: 'new' } }), ' tail'])).toBe(el)
+    expect(el.node.children.length).toBe(1)
+    expect(el.node.textContent).toBe('new tail')
+
+    el.content()
+    expect(el.node.children.length).toBe(0)
+    el.node.click()
+    expect(count).toBe(1)
   })
 })

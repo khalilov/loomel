@@ -29,8 +29,8 @@ const card = html('article', {
 - `svg(tag, config?)` builds SVG; `props` become attributes.
 - `config.children` takes one `Child` or an array of them.
 - **Child** = native `Element`, any `App` (matched structurally by its `node`),
-  `string`, `number`, nested `Child[]`, `null`, `false`. Use `null`/`false` for
-  conditional children; numeric `0` is kept.
+  `string`, `number`, nested `Child[]`, `null`, `undefined`, `false`. Use
+  `null`/`false` for conditional children; numeric `0` is kept.
 
 ## Update and chain
 
@@ -47,7 +47,10 @@ card
 - `set()` writes HTML properties; on SVG it writes attributes.
 - `style()` merges inline styles. Numbers become `px`; `0` and unitless
   properties stay unitless. Pass `%`, `rem`, `deg`, `ms` as strings.
-- `text()` replaces text content.
+- `text()` replaces text content; `null` or no argument clears it.
+- `attr()` writes one attribute; `null` removes it. Use it for `role`, `aria-*`,
+  and other attributes that HTML `set()` does not cover.
+- `toggle()` flips a boolean attribute, or sets it with `force`.
 - `data()` reads and writes `dataset`; a `null` value deletes the key.
 
 ```ts
@@ -60,11 +63,13 @@ card.data('cardId', 43) // chainable setter
 
 ```ts
 card.find('.title')?.style({ opacity: 1 }).text('Ready')
-card.findAll('[data-selected]').forEach((item) => item.data('selected', null))
+card.find('[data-selected]', { all: true }).forEach((item) => item.data('selected', null))
 ```
 
 - `find()` returns `App | null`; keep `?.` on the first call.
-- Both wrap matching HTML and SVG elements as `App`.
+- `find(sel, { all: true })` returns `App[]`, empty when nothing matches.
+- Both modes wrap matching HTML and SVG elements as `App`.
+- `findAll()` is a deprecated alias for `find(sel, { all: true })`; it warns once.
 
 ## Events and lifecycle
 
@@ -75,6 +80,7 @@ off()
 
 - `on()` returns an unsubscribe function.
 - `connected` reports the native connection state.
+- `content()` replaces children only; `content()` with no argument clears them.
 - `clear()` removes the listeners registered by that `App` and clears children,
   keeping the element connected.
 - `dispose()` removes those listeners and the element.
@@ -99,8 +105,9 @@ const icon = svg('svg', {
   the operation.
 - Reach for the platform: native controls (`<input type="date">`), CSS, and HTML
   before adding code.
-- `query()`, `queryAll()`, `create()`, and exported `apply()` are legacy — do not
-  introduce them.
+- `replace()`, `query()`, `queryAll()`, `findAll()`, `create()`, and exported
+  `apply()` are legacy — use `content()`, `find()`, `find(sel, { all: true })`,
+  and `html()`. Deprecated methods warn once in the console.
 - Do not layer a framework, virtual DOM, JSX, or templating on top.
 - Types do not prove browser behaviour; verify rendering and events in a browser.
 

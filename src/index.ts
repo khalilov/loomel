@@ -7,6 +7,7 @@ export {
   type App,
   type Child,
   type DataValue,
+  type FindOptions,
   type HtmlElementConfig,
   type SvgElementConfig,
   type SvgAttributes,

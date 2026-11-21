@@ -2,7 +2,7 @@ import { describe, expectTypeOf, it, beforeEach } from 'vitest'
 import { JSDOM } from 'jsdom'
 import { html } from '../src/html'
 import { svg } from '../src/svg'
-import { type App } from '../src/types'
+import { type App, type FindOptions } from '../src/types'
 
 const setupDom = () => {
   const dom = new JSDOM('<!DOCTYPE html><body></body>')
@@ -41,8 +41,22 @@ describe('types', () => {
     expectTypeOf(off).toEqualTypeOf<() => void>()
   })
 
-  it('.findAll returns HTML or SVG Apps', () => {
-    expectTypeOf(html('div').findAll('span')).toEqualTypeOf<Array<App<HTMLElement> | App<SVGElement>>>()
+  it('.find returns one App or an array with all: true', () => {
+    const el = html('div')
+
+    expectTypeOf(el.find('span')).toEqualTypeOf<App<HTMLElement> | App<SVGElement> | null>()
+    expectTypeOf(el.find('span', {})).toEqualTypeOf<App<HTMLElement> | App<SVGElement> | null>()
+    expectTypeOf(el.find('span', { all: false })).toEqualTypeOf<App<HTMLElement> | App<SVGElement> | null>()
+    expectTypeOf(el.find('span', { all: true })).toEqualTypeOf<Array<App<HTMLElement> | App<SVGElement>>>()
+  })
+
+  it('.find returns a union when all is a runtime boolean', () => {
+    const el = html('div')
+    const options: FindOptions = { all: true }
+
+    expectTypeOf(el.find('span', options)).toEqualTypeOf<
+      App<HTMLElement> | App<SVGElement> | null | Array<App<HTMLElement> | App<SVGElement>>
+    >()
   })
 
   it('Child accepts any App and structural App-likes', () => {
@@ -50,7 +64,36 @@ describe('types', () => {
     const app: App<HTMLElement> = html('button')
     const like: { node: Node } = { node: app.node }
 
-    expectTypeOf(container.replace(app, like, null, false, 'x', 1)).toEqualTypeOf<typeof container>()
+    expectTypeOf(container.content([app, like, null, false, 'x', 1])).toEqualTypeOf<typeof container>()
+  })
+
+  it('Child accepts undefined', () => {
+    const container = html('div')
+
+    expectTypeOf(container.append(undefined)).toEqualTypeOf<typeof container>()
+    expectTypeOf(container.content([html('span'), undefined])).toEqualTypeOf<typeof container>()
+  })
+
+  it('.content takes one child or an array and chains', () => {
+    const el = html('div')
+
+    expectTypeOf(el.content()).toEqualTypeOf<typeof el>()
+    expectTypeOf(el.content('x')).toEqualTypeOf<typeof el>()
+    expectTypeOf(el.content([html('span'), null, 0])).toEqualTypeOf<typeof el>()
+  })
+
+  it('.text accepts nullish values and .attr/.toggle chain', () => {
+    const el = html('div')
+
+    expectTypeOf(el.text()).toEqualTypeOf<typeof el>()
+    expectTypeOf(el.text(null)).toEqualTypeOf<typeof el>()
+    expectTypeOf(el.attr('role', 'status')).toEqualTypeOf<typeof el>()
+    expectTypeOf(el.attr('aria-level', 2)).toEqualTypeOf<typeof el>()
+    expectTypeOf(el.attr('role', null)).toEqualTypeOf<typeof el>()
+    expectTypeOf(el.toggle('hidden')).toEqualTypeOf<typeof el>()
+    expectTypeOf(el.toggle('hidden', true)).toEqualTypeOf<typeof el>()
+    // @ts-expect-error boolean attributes belong to toggle()
+    el.attr('disabled', true)
   })
 
   it('.text and .on options preserve their contracts', () => {

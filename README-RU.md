@@ -41,7 +41,7 @@ watch(document.body)
 ```
 
 HTML props типизированы по тегу. Дети принимают нативные элементы,
-`App`, строки, числа, вложенные массивы, `null` и `false`.
+`App`, строки, числа, вложенные массивы, `null`, `undefined` и `false`.
 
 ## Обновление и цепочки
 
@@ -57,7 +57,9 @@ counter.find('.value')?.style({ color: 'tomato' }).text(value)
 
 - `set()` обновляет HTML-свойства или SVG-атрибуты.
 - `style()` мержит стили. Числа становятся `px`, кроме нуля и unitless-свойств.
-- `text()` заменяет текст элемента.
+- `text()` заменяет текст элемента; `null` или отсутствие аргумента очищает его.
+- `attr()` записывает один атрибут; `null` удаляет его.
+- `toggle()` переключает boolean-атрибут или задаёт его через `force`.
 - `data()` читает и обновляет `dataset`; `null` удаляет ключ.
 
 ```ts
@@ -70,15 +72,16 @@ counter.data('counterId', 43) // chainable setter
 
 ```ts
 const valueNode = counter.find('.value')
-const buttons = counter.findAll('button')
+const buttons = counter.find('button', { all: true })
 
 valueNode?.text('Ready')
 buttons.forEach((button) => button.data('ready', true))
 ```
 
-`find()` возвращает `null`, если ничего не найдено, поэтому используйте optional chaining.
-Оба метода оборачивают найденные HTML- и SVG-элементы в `App`. Нет совпадения —
-нет драмы и `Cannot read properties of null`.
+`find()` возвращает `null`, если ничего не найдено, поэтому используйте optional
+chaining. Передайте `{ all: true }`, чтобы получить массив (пустой при отсутствии
+совпадений). Оба режима оборачивают найденные HTML- и SVG-элементы в `App`.
+`findAll()` работает как устаревший алиас.
 
 ## SVG
 
@@ -105,6 +108,7 @@ const off = counter.on('click', handleClick, { passive: true })
 
 counter.connected // true, пока элемент подключён к document
 off() // снять этот listener
+counter.content() // заменить только детей; listeners остаются
 counter.clear() // снять listeners и очистить детей; оставить элемент
 counter.dispose() // снять listeners и удалить элемент
 ```

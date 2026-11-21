@@ -1,6 +1,6 @@
 import { type Child } from '../types'
 
-export const resolveChild = (child: Exclude<Child, null | false | Child[]>): string | Node => {
+export const resolveChild = (child: Exclude<Child, null | undefined | false | Child[]>): string | Node => {
   if (child instanceof Element) {
     return child
   }

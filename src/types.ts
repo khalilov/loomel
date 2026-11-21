@@ -3,13 +3,17 @@ export interface App<T extends Element = Element> {
   readonly connected: boolean
   set(props: SetProps<T>): App<T>
   style(props: StyleProps): App<T>
-  text(value: string | number): App<T>
+  text(value?: string | number | null): App<T>
+  attr(name: string, value: string | number | null): App<T>
+  toggle(name: string, force?: boolean): App<T>
   data(): DOMStringMap
   data(key: string): string | undefined
   data(key: string, value: DataValue): App<T>
   data(values: Record<string, DataValue>): App<T>
   append(...children: Child[]): App<T>
   prepend(...children: Child[]): App<T>
+  content(child?: Child | Child[]): App<T>
+  /** @deprecated Use `content()` instead. */
   replace(...children: Child[]): App<T>
   clear(): App<T>
   on<K extends keyof GlobalEventHandlersEventMap>(
@@ -20,13 +24,24 @@ export interface App<T extends Element = Element> {
   query(sel: string): Element | null
   queryAll(sel: string): NodeListOf<Element>
   find(sel: string): App<HTMLElement> | App<SVGElement> | null
+  find(sel: string, options: FindOptions & { all: true }): Array<App<HTMLElement> | App<SVGElement>>
+  find(sel: string, options: FindOptions & { all?: false }): App<HTMLElement> | App<SVGElement> | null
+  find(
+    sel: string,
+    options?: FindOptions,
+  ): App<HTMLElement> | App<SVGElement> | null | Array<App<HTMLElement> | App<SVGElement>>
+  /** @deprecated Use `find(sel, { all: true })` instead. */
   findAll(sel: string): Array<App<HTMLElement> | App<SVGElement>>
   dispose(): void
 }
 
+export interface FindOptions {
+  all?: boolean
+}
+
 type ChildApp = { readonly node: Node }
 
-export type Child = Element | ChildApp | string | number | null | false | Child[]
+export type Child = Element | ChildApp | string | number | null | undefined | false | Child[]
 
 export type DataValue = string | number | boolean | null
 
