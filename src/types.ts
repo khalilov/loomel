@@ -9,7 +9,7 @@ export interface App<T extends Element = Element> {
   data(): DOMStringMap
   data(key: string): string | undefined
   data(key: string, value: DataValue): App<T>
-  data(values: Record<string, DataValue>): App<T>
+  data(values: Record<string, DataValue | undefined>): App<T>
   append(...children: Child[]): App<T>
   prepend(...children: Child[]): App<T>
   content(child?: Child | Child[]): App<T>

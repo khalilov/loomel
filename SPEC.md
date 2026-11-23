@@ -29,7 +29,7 @@ interface App<T extends Element = Element> {
   data(): DOMStringMap
   data(key: string): string | undefined
   data(key: string, value: DataValue): App<T>
-  data(values: Record<string, DataValue>): App<T>
+  data(values: Record<string, DataValue | undefined>): App<T>
   append(...children: Child[]): App<T>
   prepend(...children: Child[]): App<T>
   content(child?: Child | Child[]): App<T>
@@ -91,7 +91,7 @@ interface SvgElementConfig {
 ### `html(tag, config?)`
 
 Returns `App<HTMLElementTagNameMap[Tag]>`. `props` are assigned as HTML
-properties. `style` and `dataset` are merged; `textContent` is stringified.
+properties. `style` and `dataset` are merged. `textContent` is stringified.
 
 ```ts
 const input = html('input', {
@@ -111,6 +111,13 @@ const circle = svg('circle', {
   props: { cx: 12, cy: 12, r: 8, className: 'marker' },
 })
 ```
+
+### Dataset props
+
+For HTML and SVG, `props.dataset` is copied into the live `DOMStringMap` using
+`Object.assign`. Supply string values and camelCase keys. The browser converts
+other values to strings if they reach this path. Use the object form of
+[`data()`](#datavalues) for optional values or attribute removal.
 
 ## App API
 
@@ -216,10 +223,12 @@ panel.data('obsolete', null)
 
 ### `data(values)`
 
-Sets and deletes multiple dataset values in one call.
+Updates multiple dataset values and returns the same `App`. An `undefined`
+value leaves the corresponding key unchanged. A `null` value deletes it.
+Numbers and booleans are stringified.
 
 ```ts
-panel.data({ buildingId: 42, ready: true, obsolete: null })
+panel.data({ buildingId: 42, ready: true, obsolete: null, command: undefined })
 ```
 
 ### `append(...children)`
@@ -315,6 +324,17 @@ tree. Reattaching `node` does not restore listeners.
 panel.dispose()
 ```
 
+## Legacy APIs
+
+- `create(tag, config?)` delegates to `html(tag, config?)` and emits a
+  deprecation warning once per process.
+- `apply(element, props)` updates an existing HTML element in place using
+  the same property rules as `html()`. It returns `void`.
+- `app.query(selector)` returns the native first matching descendant or
+  `null`. `app.queryAll(selector)` returns a native static `NodeListOf<Element>`.
+  Both delegate to the native selector methods and emit a migration warning
+  once per process. Prefer `find()` when you need an `App`.
+
 ## Automatic lifecycle observation
 
 ### `watch(root)`
@@ -357,4 +377,4 @@ const list = html('ul').append([
 - MathML.
 - Parsing or sanitizing external SVG.
 - Templates, JSX, virtual DOM, and automatic rendering.
-- Automatic lifecycle tracking through `MutationObserver`.
+- Implicit lifecycle observation. Call `watch(root)` to enable it.

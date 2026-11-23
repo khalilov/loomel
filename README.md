@@ -1,10 +1,9 @@
 # loomel
 
-Procedural HTML/SVG without JSX or templates. `html()` and `svg()` return a
-small `App` wrapper with chainable updates. The DOM you already know, now with autocomplete and chaining — no framework
-buy-in, component ceremony, or JSX just to create one innocent `<div>`.
+Create and update native HTML and SVG elements with TypeScript. `html()` and
+`svg()` return a chainable `App` around the element.
 
-**2.1 kB gzipped** for the complete ESM build. Small enough to need a magnifying
+**less 2 kB gzipped** for the complete ESM build. Small enough to need a magnifying
 glass in the bundle analyzer, light enough to fly through lousy mobile data.
 
 > 🤖 Coding agent? Load the [loomel skill](https://github.com/khalilov/loomel/blob/main/skills/loomel/SKILL.md).
@@ -23,78 +22,82 @@ import { html, watch } from 'loomel'
 
 let value = 0
 
-const counter = html('section', {
-  props: { className: 'counter' },
-  children: [
-    html('strong', { props: { className: 'value' } }).text(value),
-    html('button', {
-      props: { type: 'button' },
-      on: { click: () => counter.find('.value')?.text(++value) },
-      children: ['Increment'],
-    }),
-  ],
-})
+const increment = html('button').set({ type: 'button' }).text('Increment')
+const counter = html('section')
+  .set({ className: 'counter' })
+  .content([
+    html('strong').set({ className: 'value' }).text(value),
+    increment,
+  ])
 
-document.body.append(counter.node)
-watch(document.body)
+increment.on('click', () => counter.find('.value')?.text(++value))
 ```
+Or register the listener while building the nested element.
+
+```ts
+let value = 0
+
+const counter = html('section')
+  .set({ className: 'counter' })
+  .content([
+    html('strong').set({ className: 'value' }).text(value),
+    html('button', {
+      on: { click: () => counter.find('.value')?.text(++value) },
+    })
+      .set({ type: 'button' })
+      .text('Increment'),
+  ])
+
+```
+Then simple add your element
+```ts
+document.body.append(counter.node)
+
+watch(document.body) // automatically remove observers if you delete the DOM node into which you inserted loomel node
+```
+
 
 HTML props are typed by tag. Children accept native elements, `App` instances,
 strings, numbers, nested arrays, `null`, `undefined`, and `false`.
 
-## Update and chain
+## Render a list and attach commands
 
 ```ts
-counter
-  .set({ className: 'counter active', hidden: false })
-  .style({ width: 240, opacity: 0.9 })
-  .data('counterId', 42)
-  .data({ ready: true, obsolete: null })
+type Item = { key: string; label: string; command?: string }
 
-counter.find('.value')?.style({ color: 'tomato' }).text(value)
+const list = html('ul')
+
+const renderItems = (items: Item[]) => {
+  list.content(
+    items.map(({ key, label, command }) =>
+      html('li').content(
+        html('button').set({ type: 'button' }).data({ key, command }).text(label),
+      ),
+    ),
+  )
+}
+
+renderItems([
+  { key: 'settings', label: 'Settings', command: 'open' },
+  { key: 'preview', label: 'Preview' },
+])
 ```
 
-- `set()` updates HTML properties or SVG attributes.
-- `style()` merges styles. Numbers become `px`, except zero and unitless properties.
-- `text()` replaces text content; `null` or no argument clears it.
-- `attr()` writes one attribute; `null` removes it.
-- `toggle()` flips a boolean attribute, or sets it with `force`.
-- `data()` reads and updates `dataset`; `null` deletes a key.
-
-```ts
-counter.data() // live DOMStringMap
-counter.data('counterId') // "42"
-counter.data('counterId', 43) // chainable setter
-```
-
-## Find descendants
-
-```ts
-const valueNode = counter.find('.value')
-const buttons = counter.find('button', { all: true })
-
-valueNode?.text('Ready')
-buttons.forEach((button) => button.data('ready', true))
-```
-
-`find()` returns `null` when nothing matches, so use optional chaining. Pass
-`{ all: true }` to get an array, empty when nothing matches. Both modes wrap
-matching HTML and SVG elements as `App` instances. `findAll()` still works as a
-deprecated alias.
+An optional command can go straight into `.data({ key, command })`. A value of
+`undefined` leaves that field untouched, so a new button gets no attribute for
+it. Use `null` to remove an existing attribute. `content()` replaces the list's
+children and keeps listeners registered on the list itself.
 
 ## SVG
 
 ```ts
 import { svg } from 'loomel'
 
-const icon = svg('svg', {
-  props: { viewBox: '0 0 24 24', fill: 'none' },
-  children: [
-    svg('path', {
-      props: { d: 'M12 2v20M2 12h20', stroke: 'currentColor', 'stroke-width': 2 },
-    }),
-  ],
-})
+const icon = svg('svg')
+  .set({ viewBox: '0 0 24 24', fill: 'none' })
+  .content(
+    svg('path').set({ d: 'M12 2v20M2 12h20', stroke: 'currentColor', 'stroke-width': 2 }),
+  )
 ```
 
 `html()` writes properties; `svg()` writes attributes through `setAttribute`.

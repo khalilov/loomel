@@ -17,7 +17,7 @@ export const makeApp = <T extends HTMLElement | SVGElement>(
     subscriptions.length = 0
   }
   const unregister = registerLifecycle(node, cleanup)
-  const data = ((keyOrValues?: string | Record<string, DataValue>, value?: DataValue) => {
+  const data = ((keyOrValues?: string | Record<string, DataValue | undefined>, value?: DataValue) => {
     if (keyOrValues === undefined) {
       return node.dataset
     } else if (typeof keyOrValues === 'string') {
@@ -32,7 +32,7 @@ export const makeApp = <T extends HTMLElement | SVGElement>(
       for (const [key, nextValue] of Object.entries(keyOrValues)) {
         if (nextValue === null) {
           delete node.dataset[key]
-        } else {
+        } else if (nextValue !== undefined) {
           node.dataset[key] = String(nextValue)
         }
       }
