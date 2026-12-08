@@ -24,6 +24,7 @@ describe('types', () => {
     const button = html('button')
 
     expectTypeOf(button.node).toEqualTypeOf<HTMLButtonElement>()
+    expectTypeOf(button.parent).toEqualTypeOf<App<HTMLElement> | App<SVGElement> | null>()
     expectTypeOf(button.connected).toEqualTypeOf<boolean>()
   })
 

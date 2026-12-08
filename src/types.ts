@@ -1,5 +1,6 @@
 export interface App<T extends Element = Element> {
   node: T
+  readonly parent: App<HTMLElement> | App<SVGElement> | null
   readonly connected: boolean
   set(props: SetProps<T>): App<T>
   style(props: StyleProps): App<T>

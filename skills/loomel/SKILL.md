@@ -37,6 +37,10 @@ const button = html('button')
 - Use `find(selector)` for one wrapped match and
   `find(selector, { all: true })` for all matches. Handle `null` in the single
   result. Prefer these methods over legacy `query`, `queryAll`, and `findAll`.
+- Use the read-only `app.parent` getter for the current HTML/SVG parent as an
+  `App` wrapper, or `null` when absent (also for DocumentFragment/ShadowRoot).
+  Compare `app.parent?.node === container.node`, not wrapper identity: each read
+  creates a new wrapper with its own subscriptions. The getter reads the live DOM.
 - Use native controls and CSS for semantics and layout. Keep application
   routing in the caller's existing event system.
 

@@ -20,6 +20,7 @@
 ```ts
 interface App<T extends Element = Element> {
   node: T
+  readonly parent: App<HTMLElement> | App<SVGElement> | null
   readonly connected: boolean
   set(props: SetProps<T>): App<T>
   style(props: StyleProps): App<T>
@@ -121,6 +122,19 @@ const circle = svg('circle', {
 ```ts
 document.body.append(panel.node)
 panel.node.focus()
+```
+
+### `parent`
+
+Геттер только для чтения: новая обёртка `App<HTMLElement> | App<SVGElement>`
+текущего родительского элемента либо `null`, если HTML/SVG-родителя нет
+(включая DocumentFragment и ShadowRoot). При каждом обращении читает актуальный DOM.
+Сравнивайте `.node`, а не обёртки. Каждая обёртка владеет только своими подписками.
+
+```ts
+if (panel.parent?.node !== layer.node) {
+  layer.append(panel)
+}
 ```
 
 ### `connected`

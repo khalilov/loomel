@@ -21,6 +21,29 @@ describe('html', () => {
     setupDom()
   })
 
+  it('reads the current parent across moves and non-element roots', () => {
+    const child = html('span')
+    const first = html('div')
+    const second = html('section')
+    const fragment = document.createDocumentFragment()
+    const host = html('div')
+    const shadow = host.node.attachShadow({ mode: 'open' })
+
+    expect(child.parent).toBeNull()
+    first.append(child)
+    expect(child.parent?.node).toBe(first.node)
+    child.parent?.attr('data-parent', 'yes')
+    expect(first.node.getAttribute('data-parent')).toBe('yes')
+    second.append(child)
+    expect(child.parent?.node).toBe(second.node)
+    fragment.append(child.node)
+    expect(child.parent).toBeNull()
+    shadow.append(child.node)
+    expect(child.parent).toBeNull()
+    child.node.remove()
+    expect(child.parent).toBeNull()
+  })
+
   it('creates element with strict typed props', () => {
     const button = html('button', {
       props: { className: 'btn', textContent: 'Click', dataset: { id: '42' } },

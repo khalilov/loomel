@@ -22,6 +22,22 @@ describe('svg', () => {
     setupDom()
   })
 
+  it('wraps SVG and HTML parents with the matching setters', () => {
+    const icon = svg('svg')
+    const rect = svg('rect')
+    const container = html('div')
+
+    expect(icon.parent).toBeNull()
+    icon.append(rect)
+    rect.parent?.set({ viewBox: '0 0 10 10' })
+    expect(rect.parent?.node).toBe(icon.node)
+    expect(icon.node.getAttribute('viewBox')).toBe('0 0 10 10')
+    container.append(icon)
+    icon.parent?.text('updated')
+    expect(icon.parent).toBeNull()
+    expect(container.node.textContent).toBe('updated')
+  })
+
   it('creates an element in the SVG namespace', () => {
     const icon = svg('svg', { props: { viewBox: '0 0 24 24' } })
     expect(icon.node.namespaceURI).toBe('http://www.w3.org/2000/svg')

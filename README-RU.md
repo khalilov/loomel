@@ -106,6 +106,7 @@ const icon = svg('svg', {
 ```ts
 const off = counter.on('click', handleClick, { passive: true })
 
+counter.parent // текущий родитель как новая обёртка App либо null;
 counter.connected // true, пока элемент подключён к document
 off() // снять этот listener
 counter.content() // заменить только детей; listeners остаются

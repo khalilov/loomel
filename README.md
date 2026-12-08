@@ -108,6 +108,7 @@ Both use the same chainable `App` API.
 ```ts
 const off = counter.on('click', handleClick, { passive: true })
 
+counter.parent // current parent as a new App wrapper, or null; compare .node
 counter.connected // true while attached to the document
 off() // remove this listener
 counter.content() // replace children only; keep listeners

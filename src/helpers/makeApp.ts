@@ -73,6 +73,17 @@ export const makeApp = <T extends HTMLElement | SVGElement>(
 
   const app: App<T> = {
     node,
+    get parent() {
+      const { parentNode } = node
+
+      if (parentNode instanceof HTMLElement) {
+        return makeApp(parentNode, (props) => apply(parentNode, props))
+      } else if (parentNode instanceof SVGElement) {
+        return makeApp(parentNode, (props) => applySvg(parentNode, props))
+      }
+
+      return null
+    },
     get connected() {
       return node.isConnected
     },

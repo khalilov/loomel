@@ -20,6 +20,7 @@ owns one native element and its registered event subscriptions.
 ```ts
 interface App<T extends Element = Element> {
   node: T
+  readonly parent: App<HTMLElement> | App<SVGElement> | null
   readonly connected: boolean
   set(props: SetProps<T>): App<T>
   style(props: StyleProps): App<T>
@@ -128,6 +129,19 @@ The owned native element. Use it for DOM operations outside `App`.
 ```ts
 document.body.append(panel.node)
 panel.node.focus()
+```
+
+### `parent`
+
+Read-only getter returning a new `App<HTMLElement> | App<SVGElement>` wrapper
+for the current parent element, or `null` when there is no HTML/SVG parent
+(including a DocumentFragment or ShadowRoot). Reads the live DOM on every access.
+Compare `.node` identities, not wrappers. Each wrapper owns only its own subscriptions.
+
+```ts
+if (panel.parent?.node !== layer.node) {
+  layer.append(panel)
+}
 ```
 
 ### `connected`
