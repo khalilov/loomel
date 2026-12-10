@@ -53,7 +53,7 @@ Then simple add your element
 ```ts
 document.body.append(counter.node)
 
-watch(document.body) // automatically remove observers if you delete the DOM node into which you inserted loomel node
+watch(document.body) // clean up listeners and bindings on removed descendants
 ```
 
 
@@ -103,6 +103,53 @@ const icon = svg('svg')
 `html()` writes properties; `svg()` writes attributes through `setAttribute`.
 Both use the same chainable `App` API.
 
+## Bind data to an element
+
+Observe the whole state object with deep comparison:
+
+```ts
+const state = { title: 'Ready' }
+const label = html('span')
+
+label.bind(state, ({ title }) => {
+  label.text(title)
+})
+```
+
+To observe only `state.title`, pass a getter. Set `latency` to check every
+100 ms instead of using the shared RAF loop:
+
+```ts
+const state = { title: 'Ready' }
+const label = html('span')
+const stop = label.bind(
+  () => state.title,
+  (title) => {
+    label.text(title)
+  },
+  { latency: 100 }
+)
+
+watch(document.body)
+document.body.append(label.node)
+state.title = 'Updated'
+// label updates on the next check
+// stop() stops only this binding
+```
+
+`bind` runs immediately, then on changes. By default it compares plain objects
+and arrays deeply using snapshots; use `compare: 'identity'` for reference
+comparison. Omit `latency` to share a RAF loop. It returns an unsubscribe
+function; `clear()`, `dispose()`, and removals observed by `watch(root)` also stop
+bindings.
+
+A direct source retains its value; use a getter to follow object replacement.
+The callback is optional. Only `undefined` means missing: `missing: 'clear'`
+(default) clears children and keeps polling; `missing: 'dispose'` removes the
+owner and stops its subscriptions.
+
+See [the full contract](SPEC.md#bindsource-callback-options).
+
 ## Events and lifecycle
 
 ```ts
@@ -111,13 +158,14 @@ const off = counter.on('click', handleClick, { passive: true })
 counter.parent // current parent as a new App wrapper, or null; compare .node
 counter.connected // true while attached to the document
 off() // remove this listener
-counter.content() // replace children only; keep listeners
-counter.clear() // remove listeners and children; keep the element
-counter.dispose() // remove listeners and the element
+counter.content() // replace children only; keep listeners and bindings
+counter.clear() // stop listeners and bindings, remove children; keep the element
+counter.dispose() // stop listeners and bindings, remove the element
 ```
 
-`watch(root)` automatically removes loomel listeners from externally detached
-elements and returns a function that stops observation. Use `app.node` when
+`watch(root)` automatically stops DOM listeners and bindings on removed
+descendants, including those removed by content replacement. Its returned
+function stops observation; it does not stop existing bindings. Use `app.node` when
 direct DOM access is needed.
 
 ## Development

@@ -16,6 +16,11 @@ export interface App<T extends Element = Element> {
   content(child?: Child | Child[]): App<T>
   /** @deprecated Use `content()` instead. */
   replace(...children: Child[]): App<T>
+  bind<Value>(
+    source: Value | (() => Value),
+    callback?: (value: Exclude<Value, undefined>) => void,
+    options?: BindOptions<Value>
+  ): () => void
   clear(): App<T>
   on<K extends keyof GlobalEventHandlersEventMap>(
     type: K,
@@ -75,4 +80,19 @@ export interface SvgElementConfig {
     [K in keyof GlobalEventHandlersEventMap]?: (event: GlobalEventHandlersEventMap[K]) => void
   }
   children?: Child | Child[]
+}
+
+export interface BindOptions<Value> {
+  compare?: 'identity' | 'deep' | ((previous: Value, current: Value) => boolean)
+  missing?: 'clear' | 'dispose'
+  latency?: number
+}
+
+export interface BindingInput<Value> {
+  source: Value | (() => Value)
+  callback: (value: Exclude<Value, undefined>) => void
+  options?: BindOptions<Value>
+  clear: () => void
+  dispose: () => void
+  subscriptions: Set<() => void>
 }

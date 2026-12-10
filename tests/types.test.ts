@@ -28,6 +28,28 @@ describe('types', () => {
     expectTypeOf(button.connected).toEqualTypeOf<boolean>()
   })
 
+  it('infers bind values, options, and unsubscribe without explicit generics', () => {
+    const button = html('button')
+    const source = (): { count: number } | undefined => ({ count: 1 })
+    const stop = button.bind(
+      source,
+      (value) => {
+        expectTypeOf(value).toEqualTypeOf<{ count: number }>()
+      },
+      {
+        latency: 100,
+        compare: (previous, current) => {
+          expectTypeOf(previous).toEqualTypeOf<{ count: number } | undefined>()
+          expectTypeOf(current).toEqualTypeOf<{ count: number } | undefined>()
+          return Object.is(previous, current)
+        },
+      }
+    )
+
+    expectTypeOf(stop).toEqualTypeOf<() => void>()
+    stop()
+  })
+
   it('svg returns App<SVGSVGElement>', () => {
     expectTypeOf(svg('svg').node).toEqualTypeOf<SVGSVGElement>()
   })

@@ -44,16 +44,48 @@ const button = html('button')
 - Use native controls and CSS for semantics and layout. Keep application
   routing in the caller's existing event system.
 
+## Bind data to an element
+
+Use `app.bind(source, callback?, options?)` for polling-based DOM updates. It
+returns an unsubscribe function, not the `App`, and runs immediately for a
+non-undefined value. The callback is optional and receives subsequent changes.
+
+```ts
+label.bind(
+  () => state.title,
+  (title) => { label.text(title) },
+  { latency: 100 },
+)
+```
+
+- Use a getter to follow replacement of a property, array, or row by index.
+  A direct object source retains the original object.
+- Deep comparison is the default: snapshots track nested mutations in plain
+  objects and arrays, including cycles. Functions are compared by identity;
+  symbol-keyed and non-enumerable properties are not observed. Class instances,
+  DOM, Date, Map, and Set are unsupported in snapshots. Select plain data or
+  use `compare: 'identity'`. Custom comparators also receive a plain snapshot
+  as the previous value and return `true` for equality.
+- Without `latency`, bindings share a RAF loop. A finite non-negative latency
+  selects a recursive timeout in milliseconds and limits getter/comparison
+  frequency. Prefer it for costly object traversals. Keep updates synchronous.
+- Only `undefined` means missing. `missing: 'clear'` (default) clears children
+  with `content()` and keeps polling; `missing: 'dispose'` removes the owner and
+  stops its subscriptions. Missing values are not passed to the callback.
+  Clearing content does not remove attributes or styles.
+- A binding for `() => rows[index]` updates one existing slot. The caller must
+  create new slots when the array grows; disposed slots do not resume polling.
+
 ## Choose the lifecycle operation
 
-- Use `content(children)` to replace children while preserving listeners on
+- Use `content(children)` to replace children while preserving listeners and bindings on
   the owning wrapper. Calling `content()` clears the children.
-- Use `clear()` when the wrapper should also release its listeners. Use
+- Use `clear()` when the wrapper should also release its listeners and bindings. Use
   `dispose()` when its element should be removed as well. These methods
   clean up the wrapper's own subscriptions. A wrapper returned by `find()`
   owns only subscriptions added through that wrapper.
 - Use `watch(root)` when descendants are removed externally or replaced
-  without explicit disposal. It cleans up Loomel listeners on descendants
+  without explicit disposal. It cleans up Loomel listeners and bindings on descendants
   that remain disconnected when the observer runs. Keep the returned cleanup
   function if the observed root has its own teardown.
 - Use the unsubscribe function returned by `.on()` to remove one listener.

@@ -101,6 +101,51 @@ const icon = svg('svg', {
 `html()` пишет свойства, `svg()` — атрибуты через `setAttribute`.
 Оба используют одинаковый chainable API `App`.
 
+## Привязка данных к элементу
+
+Наблюдение за всем объектом state с глубоким сравнением:
+
+```ts
+const state = { title: 'Ready' }
+const label = html('span')
+
+label.bind(state, ({ title }) => {
+  label.text(title)
+})
+```
+
+Чтобы наблюдать только за `state.title`, передайте getter. `latency` задаёт
+проверку каждые 100 мс вместо общего RAF-цикла:
+
+```ts
+const state = { title: 'Ready' }
+const label = html('span')
+const stop = label.bind(
+  () => state.title,
+  (title) => {
+    label.text(title)
+  },
+  { latency: 100 }
+)
+
+watch(document.body)
+document.body.append(label.node)
+state.title = 'Updated'
+// label обновится при следующей проверке
+// stop() останавливает только эту привязку
+```
+
+`bind` вызывается сразу, затем при изменениях. По умолчанию сравнивает обычные
+объекты и массивы глубоко через снимки; `compare: 'identity'` сравнивает ссылки.
+Без `latency` используется общий RAF. Возвращает функцию отписки; `clear()`,
+`dispose()` и удаления, замеченные `watch(root)`, также останавливают привязки.
+Источник можно передать напрямую, но для отслеживания замены объекта нужен
+getter. Callback необязательный. Только `undefined` означает отсутствие:
+`missing: 'clear'` (по умолчанию) очищает детей и продолжает проверки;
+`missing: 'dispose'` удаляет элемент и останавливает его подписки.
+
+Подробнее — [в спецификации](SPEC-RU.md#bindsource-callback-options).
+
 ## События и lifecycle
 
 ```ts
@@ -109,13 +154,14 @@ const off = counter.on('click', handleClick, { passive: true })
 counter.parent // текущий родитель как новая обёртка App либо null;
 counter.connected // true, пока элемент подключён к document
 off() // снять этот listener
-counter.content() // заменить только детей; listeners остаются
-counter.clear() // снять listeners и очистить детей; оставить элемент
-counter.dispose() // снять listeners и удалить элемент
+counter.content() // заменить только детей; listeners и bind остаются
+counter.clear() // снять listeners и bind, очистить детей; оставить элемент
+counter.dispose() // снять listeners и bind, удалить элемент
 ```
 
-`watch(root)` автоматически снимает loomel-listeners с удалённых чужим кодом
-элементов и возвращает функцию остановки. Для прямой работы с DOM используйте
+`watch(root)` автоматически снимает DOM-listeners и привязки `bind` с удалённых
+потомков, в том числе при замене контента. Возвращает функцию остановки наблюдения;
+она не останавливает уже существующие привязки. Для прямой работы с DOM используйте
 `app.node`.
 
 ## Разработка

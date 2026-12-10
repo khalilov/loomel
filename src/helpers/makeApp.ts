@@ -3,6 +3,7 @@ import { registerLifecycle } from '../lifecycle'
 import { apply } from './apply'
 import { applySvg } from './applySvg'
 import { applyStyle } from './applyStyle'
+import { createBinding } from './createBinding'
 import { flatten } from './flatten'
 import { resolveChild } from './resolveChild'
 import { warn } from './warn.ts'
@@ -11,10 +12,10 @@ export const makeApp = <T extends HTMLElement | SVGElement>(
   node: T,
   setProps: (props: SetProps<T>) => void,
 ): App<T> => {
-  const subscriptions: Array<() => void> = []
+  const subscriptions = new Set<() => void>()
   const cleanup = (): void => {
     subscriptions.forEach((off) => off())
-    subscriptions.length = 0
+    subscriptions.clear()
   }
   const unregister = registerLifecycle(node, cleanup)
   const data = ((keyOrValues?: string | Record<string, DataValue | undefined>, value?: DataValue) => {
@@ -133,6 +134,16 @@ export const makeApp = <T extends HTMLElement | SVGElement>(
       warn('replace() is deprecated; use content() instead')
       return app.content(children)
     },
+    bind(source, callback = () => {}, options = undefined) {
+      return createBinding({
+        source,
+        callback,
+        options,
+        clear: app.content,
+        dispose: app.dispose,
+        subscriptions,
+      })
+    },
     clear() {
       cleanup()
       node.replaceChildren()
@@ -142,7 +153,7 @@ export const makeApp = <T extends HTMLElement | SVGElement>(
       const listener = handler as EventListener
       node.addEventListener(type, listener, options)
       const off = () => node.removeEventListener(type, listener, options)
-      subscriptions.push(off)
+      subscriptions.add(off)
       return off
     },
     query(sel) {

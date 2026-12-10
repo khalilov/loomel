@@ -36,6 +36,11 @@ interface App<T extends Element = Element> {
   content(child?: Child | Child[]): App<T>
   /** @deprecated Используйте `content()`. */
   replace(...children: Child[]): App<T>
+  bind<Value>(
+    source: Value | (() => Value),
+    callback?: (value: Exclude<Value, undefined>) => void,
+    options?: BindOptions<Value>
+  ): () => void
   clear(): App<T>
   on<K extends keyof GlobalEventHandlersEventMap>(
     type: K,
@@ -54,6 +59,12 @@ interface App<T extends Element = Element> {
   /** @deprecated Используйте `find(sel, { all: true })`. */
   findAll(sel: string): Array<App<HTMLElement> | App<SVGElement>>
   dispose(): void
+}
+
+interface BindOptions<Value> {
+  compare?: 'identity' | 'deep' | ((previous: Value, current: Value) => boolean)
+  missing?: 'clear' | 'dispose'
+  latency?: number
 }
 
 interface FindOptions {
@@ -136,6 +147,89 @@ if (panel.parent?.node !== layer.node) {
   layer.append(panel)
 }
 ```
+
+### `bind(source, callback?, options?)`
+
+Проверяет значение или getter и возвращает идемпотентную функцию отписки.
+Необязательный callback по умолчанию пустой: вызывается сразу для определённого
+начального значения, затем только при изменениях. `null`, `false`, `0` и пустая
+строка — значения; только `undefined` означает отсутствие. Функция-источник
+всегда трактуется как getter.
+
+```ts
+const link = html('a')
+const stop = link.bind(
+  () => state.modal?.url,
+  (url) => {
+    link.attr('href', url)
+  },
+  { latency: 100, missing: 'clear' }
+)
+```
+
+- `compare: 'deep'` (по умолчанию) сравнивает собственные перечисляемые поля со
+  строковыми ключами обычных объектов и массивов с независимым снимком. Учитывает
+  вложенные мутации и циклы. Снимок копируется только для начального значения и
+  при обнаружении изменений, перед callback. Функции сравниваются по ссылке.
+  Экземпляры классов, DOM, Date, Map и Set в снимках не поддерживаются:
+  выбирайте обычные данные getter-функцией либо используйте `identity`.
+- `compare: 'identity'` использует `Object.is` и сохраняет прежнюю ссылку.
+- Свой `compare(previous, current)` возвращает `true` для равных значений.
+  Предыдущее значение — независимый снимок с теми же ограничениями, что у deep,
+  с момента последнего callback (либо начального отсутствующего значения).
+- Прямой источник сохраняет переданное значение. Для отслеживания замены поля,
+  массива или записи по индексу передавайте getter. В deep структурно равная
+  замена изменением не считается.
+- Без `latency` все привязки используют общий `requestAnimationFrame`.
+  С конечным неотрицательным `latency` в миллисекундах (включая ноль) каждая
+  привязка использует повторный timeout после завершения предыдущей проверки.
+  Ограничивается частота getter и сравнения, а не только callback.
+- `missing: 'clear'` (по умолчанию) очищает контент через `content()`, сохраняя
+  polling. `missing: 'dispose'` удаляет владельца и останавливает все его подписки.
+- `content()` сохраняет привязки владельца, `clear()` и `dispose()` останавливают.
+  Для очистки внешне удалённых потомков по-прежнему нужен `watch(root)`.
+  Привязку можно создать до вставки элемента в документ.
+- Начальная ошибка getter, сравнения или callback останавливает привязку и
+  пробрасывается вызывающему. Ошибка при polling останавливает только эту
+  привязку и выводится через `console.error`.
+
+#### Мутации объектов и строки по индексу
+
+```ts
+const state = { title: 'Ready', details: { count: 1 } }
+const label = html('span')
+
+label.bind(state, ({ title, details: { count } }) => {
+  label.text(`${title}: ${count}`)
+})
+state.details.count += 1 // deep заметит вложенную мутацию
+```
+
+```ts
+const state = { rows: [{ title: 'First' }] }
+const index = 0
+const tile = html('li')
+
+// Выбираем latency=100 для менее частого обхода объектов.
+tile.bind(
+  () => state.rows[index],
+  ({ title }) => { tile.text(title) },
+  { latency: 100, missing: 'dispose' },
+)
+```
+
+Getter читает актуальную строку по индексу, поэтому замечает её замену и сдвиг
+при удалении предыдущих строк. Удалённая через `dispose` строка не возобновляет
+наблюдение при возвращении данных. `bind` не создаёт новые строки при росте
+массива: это обязанность вызывающего кода.
+
+При `missing: 'clear'` очищаются только дети: атрибуты, стили и DOM-listeners
+владельца сохраняются. Callback с `undefined` не вызывается. Если нужно удалить
+атрибут при отсутствии поля, верните из getter `null` и обработайте его в callback.
+
+Глубокая проверка обходит наблюдаемые данные на каждом опросе; `latency` позволяет
+снизить частоту обхода. Синхронный callback не следует использовать для запуска
+перекрывающихся асинхронных рендеров: `bind` не ожидает Promise и не отменяет их.
 
 ### `connected`
 
@@ -320,7 +414,7 @@ panel.findAll('[data-ready]').forEach((item) => item.data('seen', true))
 ### `dispose()`
 
 Выполняет зарегистрированные функции отписки и удаляет элемент из дерева.
-Повторное добавление `node` не восстанавливает listeners.
+Повторное добавление `node` не восстанавливает listeners или привязки `bind`.
 
 ```ts
 panel.dispose()
@@ -331,7 +425,8 @@ panel.dispose()
 ### `watch(root)`
 
 Наблюдает за удалёнными потомками document, элемента или shadow root. В конце
-mutation batch снимает loomel-listeners с элементов, которые остались отключены.
+mutation batch снимает DOM-listeners и привязки `bind` с элементов, которые
+остались отключены.
 Синхронно перемещённые элементы остаются активны. Возвращаемая функция отключает
 observer, но не вызывает dispose для `App`.
 
@@ -357,10 +452,10 @@ const list = html('ul').append([
 
 ## Границы lifecycle
 
-- Отслеживаются только listeners, добавленные через `config.on` и `app.on()`.
+- Отслеживаются listeners из `config.on` и `app.on()`, а также polling из `app.bind()`.
 - `clear()` и `dispose()` не вызывают рекурсивный dispose дочерних `App`.
 - Обёртка из `find()` владеет только подписками, добавленными через неё.
-- Повторное добавление удалённого элемента не восстанавливает listeners.
+- Повторное добавление удалённого элемента не восстанавливает listeners или привязки.
 
 ## Вне области ответственности
 

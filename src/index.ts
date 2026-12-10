@@ -5,6 +5,7 @@ export { apply } from './helpers/apply'
 export { watch } from './lifecycle'
 export {
   type App,
+  type BindOptions,
   type Child,
   type DataValue,
   type FindOptions,

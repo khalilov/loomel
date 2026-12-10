@@ -36,6 +36,11 @@ interface App<T extends Element = Element> {
   content(child?: Child | Child[]): App<T>
   /** @deprecated Use `content()` instead. */
   replace(...children: Child[]): App<T>
+  bind<Value>(
+    source: Value | (() => Value),
+    callback?: (value: Exclude<Value, undefined>) => void,
+    options?: BindOptions<Value>
+  ): () => void
   clear(): App<T>
   on<K extends keyof GlobalEventHandlersEventMap>(
     type: K,
@@ -54,6 +59,12 @@ interface App<T extends Element = Element> {
   /** @deprecated Use `find(sel, { all: true })` instead. */
   findAll(sel: string): Array<App<HTMLElement> | App<SVGElement>>
   dispose(): void
+}
+
+interface BindOptions<Value> {
+  compare?: 'identity' | 'deep' | ((previous: Value, current: Value) => boolean)
+  missing?: 'clear' | 'dispose'
+  latency?: number
 }
 
 interface FindOptions {
@@ -143,6 +154,88 @@ if (panel.parent?.node !== layer.node) {
   layer.append(panel)
 }
 ```
+
+### `bind(source, callback?, options?)`
+
+Polls a value or a getter and returns an idempotent unsubscribe function. The
+optional callback defaults to a no-op, runs immediately for a defined initial
+value, and then only when the value changes. `null`, `false`, `0`, and empty
+strings are values; only `undefined` means missing. Function sources are getters.
+
+```ts
+const link = html('a')
+const stop = link.bind(
+  () => state.modal?.url,
+  (url) => {
+    link.attr('href', url)
+  },
+  { latency: 100, missing: 'clear' }
+)
+```
+
+- `compare: 'deep'` (default) compares enumerable own string-keyed properties of
+  plain objects and arrays against an independent snapshot, including nested
+  mutations and cycles. Snapshots are copied only for the initial value and
+  detected changes, before the callback. Functions are compared by identity.
+  Class instances, DOM nodes, Date, Map, and Set are unsupported in snapshots.
+  Select their plain data through a getter, or use `identity`.
+- `compare: 'identity'` uses `Object.is` and retains the previous reference.
+- A custom `compare(previous, current)` returns `true` for equal values. Its
+  previous value is an independent snapshot with the same restrictions as deep
+  mode, from the last callback (or initial missing state).
+- A direct source retains that value. Use a getter to follow replacement of a
+  property, array, or item by index. Deep mode treats structurally equal
+  replacements as unchanged.
+- Without `latency`, all bindings share one `requestAnimationFrame` loop. With a
+  finite non-negative `latency` in milliseconds (including zero), each binding
+  uses a recursive timeout scheduled after its previous check completes. The
+  setting limits getter and comparison frequency, not just callback frequency.
+- `missing: 'clear'` (default) clears content with `content()` and keeps polling.
+  `missing: 'dispose'` removes the owner and stops all its subscriptions.
+- `content()` preserves the owner's bindings. `clear()` and `dispose()` stop
+  them. `watch(root)` is still required to clean bindings on externally removed
+  descendants. Bindings may be created before insertion into the document.
+- An initial getter/comparison/callback error stops the binding and is rethrown.
+  A polling error stops only that binding and is reported through `console.error`.
+
+#### Object mutations and rows by index
+
+```ts
+const state = { title: 'Ready', details: { count: 1 } }
+const label = html('span')
+
+label.bind(state, ({ title, details: { count } }) => {
+  label.text(`${title}: ${count}`)
+})
+state.details.count += 1 // deep mode detects the nested mutation
+```
+
+```ts
+const state = { rows: [{ title: 'First' }] }
+const index = 0
+const tile = html('li')
+
+// Choose latency=100 to traverse objects less often.
+tile.bind(
+  () => state.rows[index],
+  ({ title }) => { tile.text(title) },
+  { latency: 100, missing: 'dispose' },
+)
+```
+
+The getter reads the current row at the index, including replacements and shifts
+when earlier rows are removed. A disposed row does not resume polling if its
+data returns. `bind` does not create new rows when an array grows; the caller
+owns that operation.
+
+With `missing: 'clear'`, only children are removed: the owner's attributes,
+styles, and DOM listeners remain. The callback never receives `undefined`.
+To remove an attribute when a field is missing, return `null` from the getter
+and handle it in the callback.
+
+Deep comparison traverses the observed data on every check; use `latency` to
+reduce traversal frequency. Keep updates synchronous: `bind` neither awaits nor
+cancels Promises, so asynchronous renders can overlap.
 
 ### `connected`
 
@@ -332,7 +425,7 @@ panel.findAll('[data-ready]').forEach((item) => item.data('seen', true))
 ### `dispose()`
 
 Runs registered unsubscribe callbacks and removes the owned element from its
-tree. Reattaching `node` does not restore listeners.
+tree. Reattaching `node` does not restore listeners or bindings.
 
 ```ts
 panel.dispose()
@@ -354,8 +447,8 @@ panel.dispose()
 ### `watch(root)`
 
 Observes removed descendants of a document, element, or shadow root. At the end
-of each mutation batch, loomel listeners are removed from elements that remain
-disconnected. Synchronously reparented elements remain active. The returned
+of each mutation batch, DOM listeners and bindings are stopped on elements
+that remain disconnected. Synchronously reparented elements remain active. The returned
 function stops observation without disposing apps.
 
 ```ts
@@ -380,11 +473,12 @@ const list = html('ul').append([
 
 ## Lifecycle boundaries
 
-- Only listeners registered through `config.on` or `app.on()` are tracked.
+- Listeners registered through `config.on` or `app.on()` and polling through
+  `app.bind()` are tracked.
 - `clear()` and `dispose()` do not recursively dispose child `App` wrappers.
 - A wrapper returned by `find()` owns only subscriptions added through that
   wrapper.
-- Reattaching a disposed element does not recreate listeners.
+- Reattaching a disposed element does not recreate listeners or bindings.
 
 ## Out of scope
 
