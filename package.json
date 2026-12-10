@@ -1,6 +1,6 @@
 {
   "name": "loomel",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "description": "Typed procedural HTML and SVG with a small chainable DOM API",
   "keywords": [
     "dom",
