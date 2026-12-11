@@ -68,6 +68,6 @@
     "vitest": "^4.1.10"
   },
   "dependencies": {
-    "objwalk": "^1.12.0"
+    "objwalk": "^1.13.1"
   }
 }

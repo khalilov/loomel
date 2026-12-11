@@ -177,8 +177,8 @@ const stop = link.bind(
   the current value against an independent Objwalk `clone` snapshot using
   `equally`. Snapshots are taken before callbacks, initially and after changes.
   Nested mutations and cycles are supported. Callbacks receive the live value.
-  Object own string and symbol keys, including non-enumerable keys, are compared;
-  prototypes and descriptors are not. Array holes equal explicit `undefined`.
+  Only own enumerable string keys participate at each level. Array lengths
+  count, and a hole differs from an index containing `undefined`.
   Functions compare by identity. Date compares timestamps (including in-place
   mutations); equal timestamps are unchanged, but two invalid dates are unequal.
   RegExp compares source and flags. Class prototypes and internal slots are not
@@ -186,8 +186,9 @@ const stop = link.bind(
   deep binding contract. Use `identity` for those values.
 - `compare: 'identity'` uses `Object.is` and retains the previous reference.
 - A custom `compare(previous, current)` returns `true` for equal values. Its
-  previous value is an Objwalk `clone` snapshot from the last callback (or initial
-  missing state). The comparator alone decides whether replacement is a change.
+  previous value is an Objwalk `clone` snapshot of own enumerable string keys
+  from the last callback (or initial missing state). The comparator alone decides
+  whether replacement is a change.
 - A direct source retains that value. Use a getter to follow replacement of a
   property, array, or item by index. Deep mode detects structurally equal root
   replacements too.

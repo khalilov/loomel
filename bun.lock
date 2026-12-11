@@ -5,7 +5,7 @@
     "": {
       "name": "dom-el-factory",
       "dependencies": {
-        "objwalk": "^1.12.0",
+        "objwalk": "^1.13.1",
       },
       "devDependencies": {
         "@types/jsdom": "^28.0.3",
@@ -313,7 +313,7 @@
 
     "object-assign": ["object-assign@4.1.1", "", {}, "sha512-rJgTQnkUnH1sFw8yT6VSU3zD3sWmu6sZhIseY8VX+GRu3P6F7Fu+JNDoXfklElbLJSnc3FUQHVe4cU5hj+BcUg=="],
 
-    "objwalk": ["objwalk@1.12.0", "", {}, "sha512-g2o43vYAwipBMO2G16eX2UQabPb3CXu6pQjWM4B9K74aiiUQbOpzly1AqZrouVeCicdiBrl6YhH3xvJ82RkJNg=="],
+    "objwalk": ["objwalk@1.13.1", "", {}, "sha512-HsTcMMG+4ed7rdoHxxlI5yRPKwGbp4PvzSoNFzcjCSAw9CwzWsB+Q5g7XSE9uCXiYsoBIzIatNw4pkSgC27S9w=="],
 
     "obug": ["obug@2.1.4", "", {}, "sha512-4a+OsYv9UktOJKE+l1A4OufDgdRF9PifWj+tJnHURo/P+WOxpG4GzUFL9qCalmWauao6ogiG+QvnCovwPoyAWA=="],
 

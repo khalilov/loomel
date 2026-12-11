@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.11.1]
+
+- Fix `App.bind` recursively copying an entire collection when a bound item has a hidden reference to its owner. Snapshots and deep comparisons now traverse only own enumerable string keys. Array holes are distinct from explicit `undefined`.
+
 ## [0.11.0]
 
 - Share HTML/SVG configuration initialization through an internal helper, preserving props, event, and children ordering.

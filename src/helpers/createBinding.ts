@@ -30,12 +30,12 @@ export const createBinding = <Value>({
       } else if (compare === 'identity') {
         equal = Object.is(previous, current)
       } else {
-        equal = Object.is(previousSource, current) && equally(previous, current)
+        equal = Object.is(previousSource, current) && equally(previous, current, { enumerable: true })
       }
     }
 
     if (active && (!initialized || !equal)) {
-      previous = compare === 'identity' ? current : clone(current)
+      previous = compare === 'identity' ? current : clone(current, { enumerable: true })
       previousSource = current
       initialized = true
       if (current !== undefined) {

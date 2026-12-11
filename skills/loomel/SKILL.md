@@ -62,8 +62,9 @@ label.bind(
   A direct object source retains the original object.
 - Deep comparison uses Objwalk `clone` and `equally`: nested mutations, cycles,
   Date timestamps and RegExp are supported. Root reference replacement triggers
-  updates even for equal contents. Callbacks receive the live value. Object own
-  symbol and non-enumerable keys participate; array holes equal `undefined`.
+  updates even for equal contents. Callbacks receive the live value. Snapshots
+  and comparisons traverse only own enumerable string keys. Array lengths count,
+  and holes differ from indices containing `undefined`.
   Two invalid dates are unequal and trigger every poll. Class prototypes/internal
   slots, DOM, Map and Set are outside the deep contract; use identity for opaque
   values. Custom comparators receive an Objwalk snapshot as the previous value,

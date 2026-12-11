@@ -101,6 +101,35 @@ describe('bind', () => {
     expect(cyclicUpdate).toHaveBeenCalledTimes(2)
   })
 
+  it('skips hidden links in default comparisons and custom snapshots', () => {
+    const app = owner()
+    const callback = vi.fn()
+    const update = vi.fn()
+    const row = { stats: { count: 1 } }
+    const { stats } = row
+    const readCollection = vi.fn(() => ({ rows: [row] }))
+    const compare = vi.fn((previous: typeof row, current: typeof row) => {
+      return previous.stats.count === current.stats.count
+    })
+
+    Object.defineProperty(row, 'collection', { get: readCollection })
+    Object.defineProperty(stats, 'collection', { get: readCollection })
+    app.bind(row, callback)
+    app.bind(row, update, { compare })
+
+    frame()
+    expect(callback).toHaveBeenCalledTimes(1)
+    expect(callback.mock.calls[0][0]).toBe(row)
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(update.mock.calls[0][0]).toBe(row)
+    expect(Object.hasOwn(compare.mock.calls[0][0], 'collection')).toBe(false)
+    stats.count = 2
+    frame()
+    expect(callback).toHaveBeenCalledTimes(2)
+    expect(update).toHaveBeenCalledTimes(2)
+    expect(readCollection).not.toHaveBeenCalled()
+  })
+
   it('tracks a row slot with nested dates and passes the live row', () => {
     const app = owner()
     const rows = [{ nested: { count: 1, date: new Date(0) } }]
