@@ -91,14 +91,58 @@ describe('bind', () => {
     expect(callback).toHaveBeenCalledTimes(2)
     current = { nested: { count: 2 }, rows: [1, 2] }
     frame()
-    expect(callback).toHaveBeenCalledTimes(2)
+    expect(callback).toHaveBeenCalledTimes(3)
     delete current.rows[1]
     cyclic.value = 2
     frame()
-    expect(callback).toHaveBeenCalledTimes(3)
+    expect(callback).toHaveBeenCalledTimes(4)
     expect(cyclicUpdate).toHaveBeenCalledTimes(2)
     frame()
     expect(cyclicUpdate).toHaveBeenCalledTimes(2)
+  })
+
+  it('tracks a row slot with nested dates and passes the live row', () => {
+    const app = owner()
+    const rows = [{ nested: { count: 1, date: new Date(0) } }]
+    const callback = vi.fn()
+
+    app.bind(() => rows[0], callback, { latency: 100 })
+    expect(callback).toHaveBeenLastCalledWith(rows[0])
+    expect(callback.mock.calls[0][0]).toBe(rows[0])
+    rows[0].nested.count = 2
+    vi.advanceTimersByTime(100)
+    expect(callback).toHaveBeenCalledTimes(2)
+    rows[0].nested.date.setTime(1)
+    vi.advanceTimersByTime(100)
+    expect(callback).toHaveBeenCalledTimes(3)
+    rows[0].nested.date = new Date(1)
+    vi.advanceTimersByTime(100)
+    expect(callback).toHaveBeenCalledTimes(3)
+    rows[0] = { nested: { count: 2, date: new Date(1) } }
+    vi.advanceTimersByTime(100)
+    expect(callback).toHaveBeenCalledTimes(4)
+    expect(callback.mock.calls[3][0]).toBe(rows[0])
+  })
+
+  it('uses Objwalk semantics for invalid dates and custom snapshots', () => {
+    const app = owner()
+    const callback = vi.fn()
+    const row = { date: new Date(NaN) }
+    const current = { date: new Date(0) }
+    const compare = vi.fn((previous: typeof current, value: typeof current) => {
+      return previous.date.getTime() === value.date.getTime()
+    })
+    const update = vi.fn()
+
+    app.bind(row, callback)
+    app.bind(current, update, { compare })
+    frame()
+    expect(callback).toHaveBeenCalledTimes(2)
+    expect(update).toHaveBeenCalledTimes(1)
+    current.date.setTime(1)
+    frame()
+    expect(update).toHaveBeenCalledTimes(2)
+    expect(compare.mock.calls[1][0].date.getTime()).toBe(0)
   })
 
   it('supports identity and custom comparisons against independent snapshots', () => {
@@ -227,7 +271,7 @@ describe('bind', () => {
     expect(frames.size).toBe(0)
   })
 
-  it('isolates polling errors and rejects unsupported snapshots and latency', () => {
+  it('isolates polling errors and rejects invalid latency', () => {
     const app = owner()
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     const callback = vi.fn()
@@ -244,7 +288,6 @@ describe('bind', () => {
     frame()
     expect(log).toHaveBeenCalledOnce()
     expect(callback).toHaveBeenLastCalledWith(true)
-    expect(() => app.bind(new Date())).toThrow(TypeError)
     expect(() => app.bind(1, undefined, { latency: -1 })).toThrow(RangeError)
     expect(() => app.bind(1, undefined, { latency: NaN })).toThrow(RangeError)
   })

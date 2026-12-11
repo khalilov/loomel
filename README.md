@@ -138,7 +138,8 @@ state.title = 'Updated'
 ```
 
 `bind` runs immediately, then on changes. By default it compares plain objects
-and arrays deeply using snapshots; use `compare: 'identity'` for reference
+and arrays deeply using Objwalk snapshots, supporting nested Date values.
+Root reference replacement also triggers an update; use `compare: 'identity'` for reference
 comparison. Omit `latency` to share a RAF loop. It returns an unsubscribe
 function; `clear()`, `dispose()`, and removals observed by `watch(root)` also stop
 bindings.

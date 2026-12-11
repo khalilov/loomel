@@ -1,6 +1,5 @@
 import { type BindingInput } from '../types'
-import { copyBindingValue } from './copyBindingValue'
-import { equalBindingValue } from './equalBindingValue'
+import { clone, equally } from 'objwalk'
 import { scheduleBindingFrame } from './scheduleBindingFrame'
 
 export const createBinding = <Value>({
@@ -14,6 +13,7 @@ export const createBinding = <Value>({
   let active = true
   let initialized = false
   let previous: Value
+  let previousSource: Value
   let cancel = () => {}
   const stop = (): void => {
     active = false
@@ -30,12 +30,13 @@ export const createBinding = <Value>({
       } else if (compare === 'identity') {
         equal = Object.is(previous, current)
       } else {
-        equal = equalBindingValue(previous, current)
+        equal = Object.is(previousSource, current) && equally(previous, current)
       }
     }
 
     if (active && (!initialized || !equal)) {
-      previous = compare === 'identity' ? current : copyBindingValue(current)
+      previous = compare === 'identity' ? current : clone(current)
+      previousSource = current
       initialized = true
       if (current !== undefined) {
         callback(current as Exclude<Value, undefined>)

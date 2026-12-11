@@ -60,12 +60,14 @@ label.bind(
 
 - Use a getter to follow replacement of a property, array, or row by index.
   A direct object source retains the original object.
-- Deep comparison is the default: snapshots track nested mutations in plain
-  objects and arrays, including cycles. Functions are compared by identity;
-  symbol-keyed and non-enumerable properties are not observed. Class instances,
-  DOM, Date, Map, and Set are unsupported in snapshots. Select plain data or
-  use `compare: 'identity'`. Custom comparators also receive a plain snapshot
-  as the previous value and return `true` for equality.
+- Deep comparison uses Objwalk `clone` and `equally`: nested mutations, cycles,
+  Date timestamps and RegExp are supported. Root reference replacement triggers
+  updates even for equal contents. Callbacks receive the live value. Object own
+  symbol and non-enumerable keys participate; array holes equal `undefined`.
+  Two invalid dates are unequal and trigger every poll. Class prototypes/internal
+  slots, DOM, Map and Set are outside the deep contract; use identity for opaque
+  values. Custom comparators receive an Objwalk snapshot as the previous value,
+  return true for equality, and decide replacement semantics themselves.
 - Without `latency`, bindings share a RAF loop. A finite non-negative latency
   selects a recursive timeout in milliseconds and limits getter/comparison
   frequency. Prefer it for costly object traversals. Keep updates synchronous.

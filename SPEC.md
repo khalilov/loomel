@@ -173,19 +173,24 @@ const stop = link.bind(
 )
 ```
 
-- `compare: 'deep'` (default) compares enumerable own string-keyed properties of
-  plain objects and arrays against an independent snapshot, including nested
-  mutations and cycles. Snapshots are copied only for the initial value and
-  detected changes, before the callback. Functions are compared by identity.
-  Class instances, DOM nodes, Date, Map, and Set are unsupported in snapshots.
-  Select their plain data through a getter, or use `identity`.
+- `compare: 'deep'` (default) detects root reference replacement and compares
+  the current value against an independent Objwalk `clone` snapshot using
+  `equally`. Snapshots are taken before callbacks, initially and after changes.
+  Nested mutations and cycles are supported. Callbacks receive the live value.
+  Object own string and symbol keys, including non-enumerable keys, are compared;
+  prototypes and descriptors are not. Array holes equal explicit `undefined`.
+  Functions compare by identity. Date compares timestamps (including in-place
+  mutations); equal timestamps are unchanged, but two invalid dates are unequal.
+  RegExp compares source and flags. Class prototypes and internal slots are not
+  preserved by snapshots; DOM, Map, Set and other opaque values are outside the
+  deep binding contract. Use `identity` for those values.
 - `compare: 'identity'` uses `Object.is` and retains the previous reference.
 - A custom `compare(previous, current)` returns `true` for equal values. Its
-  previous value is an independent snapshot with the same restrictions as deep
-  mode, from the last callback (or initial missing state).
+  previous value is an Objwalk `clone` snapshot from the last callback (or initial
+  missing state). The comparator alone decides whether replacement is a change.
 - A direct source retains that value. Use a getter to follow replacement of a
-  property, array, or item by index. Deep mode treats structurally equal
-  replacements as unchanged.
+  property, array, or item by index. Deep mode detects structurally equal root
+  replacements too.
 - Without `latency`, all bindings share one `requestAnimationFrame` loop. With a
   finite non-negative `latency` in milliseconds (including zero), each binding
   uses a recursive timeout scheduled after its previous check completes. The
