@@ -1,6 +1,10 @@
 # Changelog
 
-## [Unreleased]
+## [0.11.0]
+
+- Share HTML/SVG configuration initialization through an internal helper, preserving props, event, and children ordering.
+
+- Use Objwalk shallow traversal without path metadata for HTML/SVG props, styles, dataset updates, and configured event handlers.
 
 - Replace binding snapshot/comparison helpers with Objwalk clone/equally, supporting nested Date values and detecting structurally equal root replacements. Object symbol/non-enumerable keys now participate; array holes equal undefined, and invalid dates compare unequal.
 

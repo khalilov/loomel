@@ -1,3 +1,4 @@
+import { each } from 'objwalk'
 import { type StyleProps } from '../types'
 
 const UNITLESS_PROPERTIES = new Set([
@@ -39,17 +40,22 @@ const UNITLESS_PROPERTIES = new Set([
 ])
 
 export const applyStyle = (element: HTMLElement | SVGElement, props: StyleProps): void => {
-  for (const [property, value] of Object.entries(props)) {
-    const custom = property.startsWith('--')
-    const normalized =
-      typeof value === 'number' && value !== 0 && !custom && !UNITLESS_PROPERTIES.has(property)
-        ? `${value}px`
-        : String(value)
+  each(
+    props,
+    (property, value) => {
+      const custom = property.startsWith('--')
+      let normalized = String(value)
 
-    if (custom) {
-      element.style.setProperty(property, normalized)
-    } else {
-      Reflect.set(element.style, property, normalized)
-    }
-  }
+      if (typeof value === 'number' && value !== 0 && custom === false && UNITLESS_PROPERTIES.has(property) === false) {
+        normalized = `${value}px`
+      }
+
+      if (custom) {
+        element.style.setProperty(property, normalized)
+      } else {
+        Reflect.set(element.style, property, normalized)
+      }
+    },
+    { shallow: true, metadata: false }
+  )
 }

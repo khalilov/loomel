@@ -1,3 +1,4 @@
+import { each } from 'objwalk'
 import { type App, type Child, type DataValue, type FindOptions, type SetProps } from '../types'
 import { registerLifecycle } from '../lifecycle'
 import { apply } from './apply'
@@ -10,7 +11,7 @@ import { warn } from './warn.ts'
 
 export const makeApp = <T extends HTMLElement | SVGElement>(
   node: T,
-  setProps: (props: SetProps<T>) => void,
+  setter: (props: SetProps<T>) => void,
 ): App<T> => {
   const subscriptions = new Set<() => void>()
   const cleanup = (): void => {
@@ -30,13 +31,17 @@ export const makeApp = <T extends HTMLElement | SVGElement>(
         node.dataset[keyOrValues] = String(value)
       }
     } else {
-      for (const [key, nextValue] of Object.entries(keyOrValues)) {
-        if (nextValue === null) {
-          delete node.dataset[key]
-        } else if (nextValue !== undefined) {
-          node.dataset[key] = String(nextValue)
-        }
-      }
+      each(
+        keyOrValues,
+        (key, nextValue) => {
+          if (nextValue === null) {
+            delete node.dataset[key]
+          } else if (nextValue !== undefined) {
+            node.dataset[key] = String(nextValue)
+          }
+        },
+        { shallow: true, metadata: false }
+      )
     }
 
     return app
@@ -89,7 +94,7 @@ export const makeApp = <T extends HTMLElement | SVGElement>(
       return node.isConnected
     },
     set(props) {
-      setProps(props)
+      setter(props)
       return app
     },
     style(props) {

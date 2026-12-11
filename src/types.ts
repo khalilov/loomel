@@ -96,3 +96,9 @@ export interface BindingInput<Value> {
   dispose: () => void
   subscriptions: Set<() => void>
 }
+
+export interface ApplyConfigInput<Props> {
+  app: Pick<App, 'on' | 'append'>
+  setter: (props: Props) => void
+  config: Pick<SvgElementConfig, 'on' | 'children'> & { props?: Props }
+}

@@ -38,6 +38,45 @@ describe('svg', () => {
     expect(container.node.textContent).toBe('updated')
   })
 
+  it('applies shallow HTML/SVG configs and cleans up configured handlers', () => {
+    let clicks = 0
+    const onClick = () => {
+      clicks += 1
+    }
+    const button = html('button', {
+      props: { className: 'card', textContent: 'Buy', dataset: { id: '1' } },
+      on: { click: onClick },
+      children: [[' now']],
+    })
+    const rect = svg('rect', {
+      props: { className: 'tile', textContent: 'Shape', dataset: { id: '2' }, style: { fill: 'red' } },
+      on: { click: onClick },
+      children: '!',
+    })
+
+    button.set({ className: undefined })
+    rect.set({ className: undefined })
+    button.data({ id: undefined, selected: false })
+    rect.data({ id: null, level: 2 })
+    expect(button.node.className).toBe('card')
+    expect(button.node.textContent).toBe('Buy now')
+    expect(button.node.dataset.id).toBe('1')
+    expect(button.node.dataset.selected).toBe('false')
+    expect(rect.node.getAttribute('class')).toBe('tile')
+    expect(rect.node.textContent).toBe('Shape!')
+    expect(rect.node.style.fill).toBe('red')
+    expect(rect.node.dataset.id).toBeUndefined()
+    expect(rect.node.dataset.level).toBe('2')
+    button.node.click()
+    rect.node.dispatchEvent(new Event('click'))
+    expect(clicks).toBe(2)
+    button.dispose()
+    rect.dispose()
+    button.node.click()
+    rect.node.dispatchEvent(new Event('click'))
+    expect(clicks).toBe(2)
+  })
+
   it('creates an element in the SVG namespace', () => {
     const icon = svg('svg', { props: { viewBox: '0 0 24 24' } })
     expect(icon.node.namespaceURI).toBe('http://www.w3.org/2000/svg')
